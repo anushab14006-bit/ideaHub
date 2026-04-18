@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>IdeaHub - Post Idea</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <nav class="navbar">
+        <a href="/dashboard.html" class="navbar-brand">
+            <i class="fas fa-lightbulb" style="color:var(--primary)"></i> IdeaHub
+        </a>
+        <div class="nav-links">
+            <a href="/dashboard.html"><i class="fas fa-home"></i> Feed</a>
+            <a href="/add_idea.html" class="active"><i class="fas fa-plus"></i> Post Idea</a>
+            <a href="/profile.html"><i class="fas fa-user"></i> Profile</a>
+            <a href="#" onclick="logout()" style="color: #ef4444;"><i class="fas fa-sign-out-alt"></i> Logout</a>
+        </div>
+    </nav>
+
+    <div class="container">
+        <div class="card" style="max-width: 700px; margin: 2rem auto; padding: 3rem;">
+            <div style="text-align:center; margin-bottom: 2.5rem;">
+                <i class="fas fa-rocket" style="font-size: 3rem; color: var(--primary); margin-bottom: 1rem;"></i>
+                <h2 class="card-title" style="font-size: 2.5rem;">Pitch Your Idea</h2>
+                <p class="idea-desc" style="max-width:400px; margin:0.5rem auto 0; font-size:1.1rem">Share your vision with the community and find the perfect team.</p>
+            </div>
+            
+            <form id="idea-form">
+                <div class="form-group">
+                    <label><i class="fas fa-heading"></i> Project Title</label>
+                    <input type="text" class="form-input" id="title" placeholder="e.g. NextGen Web3 Toolkit" style="font-size:1.2rem; padding: 1rem 1.2rem" required>
+                </div>
+                <div class="form-group">
+                    <label><i class="fas fa-align-left"></i> Project Description</label>
+                    <textarea id="description" class="form-input" placeholder="Explain your vision, the problem it solves, and why it's a game-changer..." style="min-height: 150px; font-size:1.1rem;" required></textarea>
+                </div>
+                <div class="form-group">
+                    <label><i class="fas fa-tools"></i> Required Skills <small>(Comma Separated)</small></label>
+                    <input type="text" class="form-input" id="skills" placeholder="e.g. Java, Python, UI/UX" required>
+                </div>
+                <button type="submit" class="btn" style="width: 100%; margin-top: 1.5rem; padding: 1rem; font-size: 1.2rem;">
+                    <i class="fas fa-paper-plane"></i> Publish Idea
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <script src="/js/app.js"></script>
+    <script>
+        requireAuth();
+        document.getElementById('idea-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const btn = e.target.querySelector('button');
+            btn.innerHTML = '<i class="fas fa-circle-notch fa-spin"></i> Publishing...';
+            btn.disabled = true;
+
+            const payload = {
+                title: document.getElementById('title').value,
+                description: document.getElementById('description').value,
+                requiredSkills: document.getElementById('skills').value
+            };
+            const res = await apiPost('/api/ideas', payload);
+            if (res) {
+                showToast('Idea published successfully!', 'success');
+                setTimeout(() => {
+                    window.location.href = '/dashboard.html';
+                }, 1000);
+            } else {
+                showToast('Failed to publish idea.', 'error');
+                btn.innerHTML = '<i class="fas fa-paper-plane"></i> Publish Idea';
+                btn.disabled = false;
+            }
+        });
+    </script>
+</body>
+</html>

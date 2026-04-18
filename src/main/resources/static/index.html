@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>IdeaHub - Welcome</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <div class="landing-grid">
+        <div class="landing-content">
+            <h1>Where great projects begin</h1>
+            <p>Connect with brilliant minds, join exciting projects, or assemble the perfect team to bring your million-dollar idea to life.</p>
+            
+            <div class="landing-features">
+                <div class="feature-item">
+                    <div class="feature-icon"><i class="fas fa-rocket"></i></div>
+                    Pitch your ideas to a community of creators
+                </div>
+                <div class="feature-item">
+                    <div class="feature-icon"><i class="fas fa-users"></i></div>
+                    Find teammates with the exact skills you need
+                </div>
+                <div class="feature-item">
+                    <div class="feature-icon"><i class="fas fa-code"></i></div>
+                    Collaborate and build amazing software
+                </div>
+            </div>
+        </div>
+
+        <div class="auth-panel">
+            <div class="card auth-card">
+                <h2 style="font-size: 2rem; margin-bottom: 2rem;" class="navbar-brand">
+                    <i class="fas fa-lightbulb" style="color:var(--primary)"></i> IdeaHub
+                </h2>
+                
+                <div id="login-form-container">
+                    <h3 style="margin-bottom: 1.5rem; color: #fff;">Welcome back</h3>
+                    <form id="login-form">
+                        <div class="form-group">
+                            <label>Email Address</label>
+                            <input type="email" class="form-input" id="login-email" placeholder="you@example.com" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Password</label>
+                            <input type="password" class="form-input" id="login-password" placeholder="••••••••" required>
+                        </div>
+                        <button type="submit" class="btn" style="width: 100%;">
+                            <i class="fas fa-sign-in-alt"></i> Sign In
+                        </button>
+                    </form>
+                    <p class="text-center mt-4" style="font-size: 0.95rem; color: var(--text-muted);">
+                        New to IdeaHub? <a href="#" onclick="toggleAuth()" style="color: #a855f7; font-weight: 600;">Create an account</a>
+                    </p>
+                </div>
+
+                <div id="register-form-container" class="hidden">
+                    <h3 style="margin-bottom: 1.5rem; color: #fff;">Join IdeaHub</h3>
+                    <form id="register-form">
+                        <div class="form-group">
+                            <label>Full Name</label>
+                            <input type="text" class="form-input" id="reg-name" placeholder="John Doe" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Email Address</label>
+                            <input type="email" class="form-input" id="reg-email" placeholder="you@example.com" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Password</label>
+                            <input type="password" class="form-input" id="reg-password" placeholder="••••••••" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Your Skills <small>(comma separated)</small></label>
+                            <input type="text" class="form-input" id="reg-skills" placeholder="Java, React, Design...">
+                        </div>
+                        <button type="submit" class="btn" style="width: 100%;">
+                            <i class="fas fa-user-plus"></i> Create Account
+                        </button>
+                    </form>
+                    <p class="text-center mt-4" style="font-size: 0.95rem; color: var(--text-muted);">
+                        Already have an account? <a href="#" onclick="toggleAuth()" style="color: #a855f7; font-weight: 600;">Sign In</a>
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="/js/app.js"></script>
+    <script>
+        checkAuth();
+        function toggleAuth() {
+            document.getElementById('login-form-container').classList.toggle('hidden');
+            document.getElementById('register-form-container').classList.toggle('hidden');
+        }
+
+        document.getElementById('login-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const email = document.getElementById('login-email').value;
+            const password = document.getElementById('login-password').value;
+            const btn = e.target.querySelector('button');
+            btn.innerHTML = '<i class="fas fa-circle-notch fa-spin"></i> Signing In...';
+            btn.disabled = true;
+
+            const res = await fetch('/api/auth/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ email, password })
+            });
+
+            btn.innerHTML = '<i class="fas fa-sign-in-alt"></i> Sign In';
+            btn.disabled = false;
+
+            if (res.ok) {
+                const data = await res.json();
+                localStorage.setItem('token', data.token);
+                window.location.href = '/dashboard.html';
+            } else {
+                let msg = 'Login failed. Please check your credentials.';
+                try {
+                    const errorData = await res.json();
+                    if(errorData && errorData.message) msg = errorData.message;
+                } catch(err){}
+                showToast(msg, 'error');
+            }
+        });
+
+        document.getElementById('register-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const name = document.getElementById('reg-name').value;
+            const email = document.getElementById('reg-email').value;
+            const password = document.getElementById('reg-password').value;
+            const skills = document.getElementById('reg-skills').value;
+            
+            const btn = e.target.querySelector('button');
+            btn.innerHTML = '<i class="fas fa-circle-notch fa-spin"></i> Creating...';
+            btn.disabled = true;
+
+            const res = await fetch('/api/auth/register', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ name, email, password, skills })
+            });
+
+            btn.innerHTML = '<i class="fas fa-user-plus"></i> Create Account';
+            btn.disabled = false;
+
+            if (res.ok) {
+                showToast('Successfully registered! You can now sign in.', 'success');
+                document.getElementById('login-email').value = email;
+                document.getElementById('login-password').value = '';
+                toggleAuth();
+            } else {
+                let msg = 'Unknown error';
+                try {
+                    const errorData = await res.json();
+                    if(errorData && errorData.message) msg = errorData.message;
+                } catch(err){}
+                showToast('Registration failed: ' + msg, 'error');
+            }
+        });
+    </script>
+</body>
+</html>

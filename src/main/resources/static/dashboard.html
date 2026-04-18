@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>IdeaHub - Feed</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <nav class="navbar">
+        <a href="/dashboard.html" class="navbar-brand">
+            <i class="fas fa-lightbulb" style="color:var(--primary)"></i> IdeaHub
+        </a>
+        <div class="nav-links">
+            <span class="user-info" id="user-display">
+                <i class="fas fa-user-circle"></i> <span></span>
+            </span>
+            <a href="/dashboard.html" class="active"><i class="fas fa-home"></i> Feed</a>
+            <a href="/add_idea.html"><i class="fas fa-plus"></i> Post Idea</a>
+            <a href="/profile.html"><i class="fas fa-user"></i> Profile</a>
+            <a href="#" onclick="logout()" style="color: #ef4444;"><i class="fas fa-sign-out-alt"></i> Logout</a>
+        </div>
+    </nav>
+
+    <div class="container">
+        <h2 class="page-title" style="margin-bottom:1.5rem">Discover Ideas</h2>
+        <div style="display:flex; gap: 1rem; margin-bottom: 2.5rem; max-width: 800px;">
+            <input type="text" id="search-input" class="form-input" style="flex:1; font-size:1.1rem; padding:1rem" placeholder="Search ideas, skills, technologies..." onkeyup="if(event.key==='Enter') loadIdeas()">
+            <button class="btn" style="padding: 1rem 2rem;" onclick="loadIdeas()"><i class="fas fa-search"></i> Search</button>
+        </div>
+        <div id="ideas-container" class="ideas-grid">
+            <div class="card" style="grid-column: 1 / -1;"><p><i class="fas fa-circle-notch fa-spin"></i> Loading amazing ideas...</p></div>
+        </div>
+    </div>
+
+    <script src="/js/app.js"></script>
+    <script>
+        requireAuth();
+        loadUser();
+
+        async function loadUser() {
+            const user = await apiGet('/api/users/me');
+            if (user) {
+                document.querySelector('#user-display span').innerText = user.name;
+            }
+            loadIdeas();
+        }
+
+        async function loadIdeas() {
+            const searchInput = document.getElementById('search-input');
+            let queryUrl = '/api/ideas';
+            if (searchInput && searchInput.value.trim()) {
+                queryUrl = '/api/ideas/search?query=' + encodeURIComponent(searchInput.value.trim());
+            }
+            const ideas = await apiGet(queryUrl);
+            const container = document.getElementById('ideas-container');
+            container.innerHTML = '';
+            
+            if (ideas.length === 0) {
+                 container.innerHTML = `
+                    <div class="card text-center" style="grid-column: 1 / -1; padding: 4rem;">
+                        <i class="fas fa-box-open" style="font-size: 3rem; color: var(--text-muted); margin-bottom: 1rem;"></i>
+                        <h3 style="color:#fff;">No ideas posted yet.</h3>
+                        <p class="idea-desc" style="max-width: 400px; margin: 0 auto 1.5rem;">The community is waiting for its first spark. Be the pioneer and pitch your idea!</p>
+                        <a href="/add_idea.html" class="btn"><i class="fas fa-plus"></i> Post an Idea</a>
+                    </div>`;
+                 return;
+            }
+
+            ideas.forEach(idea => {
+                const card = document.createElement('div');
+                card.className = 'card';
+                card.innerHTML = `
+                    <div class="card-header">
+                        <h3 class="card-title">${idea.title}</h3>
+                    </div>
+                    <p class="idea-meta" style="justify-content: space-between;">
+                        <span style="display:flex; gap:0.5rem; align-items:center;">
+                            <span style="font-weight: 600; color: #a855f7">
+                                <i class="fas fa-user-circle"></i> @${idea.postedBy.name}
+                            </span>
+                            <span>•</span>
+                            <span>Looking for collaborators</span>
+                        </span>
+                        ${idea.matchPercentage !== undefined ? `<span class="badge" style="background: ${idea.matchPercentage >= 75 ? 'rgba(16,185,129,0.1)' : (idea.matchPercentage >= 40 ? 'rgba(245,158,11,0.1)' : 'rgba(239,68,68,0.1)')}; color: ${idea.matchPercentage >= 75 ? '#10b981' : (idea.matchPercentage >= 40 ? '#fcd34d' : '#ef4444')}; border: 1px solid currentColor;"><i class="fas fa-bullseye"></i> ${idea.matchPercentage}% Match</span>` : ''}
+                    </p>
+                    <p class="idea-desc">${idea.description}</p>
+                    
+                    <div style="margin-top:auto">
+                        <div class="badges">
+                            ${idea.requiredSkills.split(',').map(s => `<span class="badge"><i class="fas fa-code-branch"></i> ${s.trim()}</span>`).join('')}
+                        </div>
+                        <div class="idea-actions">
+                            <button class="btn btn-outline" style="flex: 1;" onclick="likeIdea(${idea.id})">
+                                <i class="fas fa-heart" id="like-icon-${idea.id}" style="${idea.likesCount > 0 ? 'color:#ec4899' : ''}"></i> 
+                                <strong id="like-count-${idea.id}">${idea.likesCount}</strong>
+                            </button>
+                            <button class="btn btn-outline" style="flex: 1;" onclick="toggleComments(${idea.id})">
+                                <i class="fas fa-comment"></i>
+                            </button>
+                            <button class="btn" style="flex: 2;" onclick="joinIdea(${idea.id})">
+                                <i class="fas fa-handshake"></i> Join
+                            </button>
+                        </div>
+                    </div>
+                    <div id="comments-section-${idea.id}" style="display:none; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 1rem; margin-top: 1rem; flex-direction:column;">
+                        <h4 style="font-size:0.9rem; margin-bottom:0.5rem; color:var(--text-muted)">Comments</h4>
+                        <div id="comments-list-${idea.id}" style="max-height: 150px; overflow-y: auto; display:flex; flex-direction:column; gap:0.5rem; margin-bottom:0.8rem; padding-right:5px;">
+                            <div style="font-size:0.85rem; color: #fff"><i class="fas fa-circle-notch fa-spin"></i> Loading...</div>
+                        </div>
+                        <div style="display:flex; gap:0.5rem;">
+                            <input type="text" id="comment-input-${idea.id}" class="form-input" style="padding:0.6rem; font-size:0.9rem" placeholder="Add a comment...">
+                            <button class="btn btn-sm" onclick="postComment(${idea.id})"><i class="fas fa-paper-plane"></i></button>
+                        </div>
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        async function likeIdea(id) {
+            const res = await apiPost('/api/ideas/' + id + '/like');
+            if (res) {
+                document.getElementById('like-count-' + id).innerText = res.likesCount;
+                const icon = document.getElementById('like-icon-' + id);
+                icon.style.color = '#ec4899';
+                icon.style.transform = 'scale(1.3)';
+                setTimeout(() => icon.style.transform = 'scale(1)', 200);
+            }
+        }
+
+        async function joinIdea(id) {
+            const res = await fetch('/api/requests/'+id+'/join', {
+                method: 'POST',
+                headers: { 'Authorization': 'Bearer ' + localStorage.getItem('token') }
+            });
+            if (res.ok) {
+                showToast('Join request sent successfully!', 'success');
+            } else {
+                const err = await res.json();
+                showToast(err.message || 'Could not send join request', 'error');
+            }
+        }
+
+        async function toggleComments(id) {
+            const section = document.getElementById('comments-section-' + id);
+            if (section.style.display === 'none') {
+                section.style.display = 'flex';
+                await loadComments(id);
+            } else {
+                section.style.display = 'none';
+            }
+        }
+
+        async function loadComments(id) {
+            const comments = await apiGet('/api/comments/idea/' + id);
+            const list = document.getElementById('comments-list-' + id);
+            list.innerHTML = '';
+            if (!comments || comments.length === 0) {
+                list.innerHTML = '<div style="font-size:0.85rem; color:var(--text-muted)">No comments yet.</div>';
+                return;
+            }
+            comments.forEach(c => {
+                list.innerHTML += `
+                    <div style="background: rgba(255,255,255,0.05); padding: 0.6rem; border-radius: 8px;">
+                        <div style="font-weight:600; font-size:0.85rem; color:#a855f7; margin-bottom:0.2rem">@${c.postedBy}</div>
+                        <div style="font-size:0.85rem; line-height:1.4">${c.content}</div>
+                    </div>
+                `;
+            });
+        }
+
+        async function postComment(id) {
+            const input = document.getElementById('comment-input-' + id);
+            if (!input.value.trim()) return;
+            
+            const res = await apiPost('/api/comments/idea/' + id, { content: input.value });
+            if (res) {
+                input.value = '';
+                await loadComments(id);
+                showToast('Comment added!', 'success');
+            }
+        }
+    </script>
+</body>
+</html>

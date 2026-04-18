@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>IdeaHub - Profile</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <nav class="navbar">
+        <a href="/dashboard.html" class="navbar-brand">
+            <i class="fas fa-lightbulb" style="color:var(--primary)"></i> IdeaHub
+        </a>
+        <div class="nav-links">
+            <span class="user-info" id="user-display">
+                <i class="fas fa-user-circle"></i> <span></span>
+            </span>
+            <a href="/dashboard.html"><i class="fas fa-home"></i> Feed</a>
+            <a href="/add_idea.html"><i class="fas fa-plus"></i> Post Idea</a>
+            <a href="/profile.html" class="active"><i class="fas fa-user"></i> Profile</a>
+            <a href="#" onclick="logout()" style="color: #ef4444;"><i class="fas fa-sign-out-alt"></i> Logout</a>
+        </div>
+    </nav>
+
+    <div class="container">
+        <div style="display: flex; gap: 2.5rem; align-items: flex-start; flex-wrap: wrap;">
+            
+            <div style="flex: 1; min-width: 320px;">
+                <h2 class="page-title" style="margin-bottom: 1.5rem;">My Profile</h2>
+                <div class="card" id="profile-card">
+                    <p><i class="fas fa-spinner fa-spin"></i> Loading profile...</p>
+                </div>
+
+                <h3 style="margin-bottom: 1.5rem; margin-top: 3rem; color: #fff;">
+                    <i class="fas fa-paper-plane" style="color:var(--primary)"></i> Sent Requests
+                </h3>
+                <div id="my-requests-container" style="display:flex; flex-direction:column; gap:1rem;">
+                    <p class="idea-desc">Loading requests...</p>
+                </div>
+            </div>
+
+            <div style="flex: 2; min-width: 400px;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
+                    <h2 class="page-title" style="margin: 0;">My Ideas</h2>
+                    <a href="/add_idea.html" class="btn btn-sm"><i class="fas fa-plus"></i> Pitch New</a>
+                </div>
+                <div id="my-ideas-container" style="display:flex; flex-direction:column; gap:1.5rem;"></div>
+            </div>
+            
+        </div>
+    </div>
+
+    <script src="/js/app.js"></script>
+    <script>
+        requireAuth();
+        let currentUser = null;
+        
+        loadProfile();
+
+        async function loadProfile() {
+            currentUser = await apiGet('/api/users/me');
+            if (currentUser) {
+                document.querySelector('#user-display span').innerText = currentUser.name;
+                document.getElementById('profile-card').innerHTML = `
+                    <div style="display:flex; flex-direction:column; gap:1.5rem;">
+                        <div style="text-align: center;">
+                            <i class="fas fa-user-astronaut" style="font-size: 4rem; color: rgba(168, 85, 247, 0.4); margin-bottom:1rem"></i>
+                            <div style="font-size:1.5rem; font-weight:700; color:#fff">${currentUser.name}</div>
+                            <div style="color:var(--text-muted); font-size:0.95rem; margin-top:0.2rem">${currentUser.email}</div>
+                        </div>
+                        <div style="border-top:1px solid var(--border); padding-top:1.5rem">
+                            <span style="font-size:0.85rem; color:var(--text-muted); text-transform:uppercase; font-weight:700; letter-spacing:0.5px">Top Skills</span>
+                            <div class="badges" style="margin-top:0.8rem">
+                                ${currentUser.skills.split(',').map(s => `<span class="badge"><i class="fas fa-check"></i> ${s.trim()}</span>`).join('')}
+                            </div>
+                        </div>
+                    </div>
+                `;
+                loadMyIdeas();
+                loadMyRequests();
+            }
+        }
+
+        async function loadMyIdeas() {
+            const ideas = await apiGet('/api/ideas/user/' + currentUser.id);
+            const container = document.getElementById('my-ideas-container');
+            container.innerHTML = '';
+            
+            if (ideas.length === 0) {
+                container.innerHTML = `
+                    <div class="card text-center" style="padding: 3rem;">
+                        <i class="fas fa-folder-open" style="font-size: 3rem; color: var(--text-muted); margin-bottom: 1rem;"></i>
+                        <p class="idea-desc">You have not posted any ideas yet.</p>
+                    </div>`;
+            }
+
+            for(let idea of ideas) {
+                const card = document.createElement('div');
+                card.className = 'card';
+                card.innerHTML = `
+                    <h3 class="card-title" style="margin-bottom:0.8rem; font-size:1.6rem">${idea.title}</h3>
+                    <p class="idea-desc" style="font-size:1.05rem">${idea.description}</p>
+                    <div class="badges" style="margin-bottom: 1.5rem">
+                        ${idea.requiredSkills.split(',').map(s => `<span class="badge">${s.trim()}</span>`).join('')}
+                        <span class="badge badge-yellow"><i class="fas fa-heart"></i> ${idea.likesCount} Likes</span>
+                    </div>
+                    <div style="border-top: 1px dashed rgba(255,255,255,0.1); padding-top: 1.5rem; background: rgba(0,0,0,0.15); border-radius: 12px; padding: 1.5rem; margin-top: 1rem;">
+                        <h4 style="margin-bottom: 1rem; color: #fff; font-size: 1.1rem;">
+                            <i class="fas fa-users" style="color:var(--primary)"></i> Collaboration Requests
+                        </h4>
+                        <div id="requests-${idea.id}">
+                            <div style="color:var(--text-muted); font-size: 0.9rem;"><i class="fas fa-circle-notch fa-spin"></i> Loading...</div>
+                        </div>
+                    </div>
+                `;
+                container.appendChild(card);
+                
+                const requests = await apiGet('/api/requests/idea/' + idea.id);
+                const reqContainer = document.getElementById('requests-' + idea.id);
+                if (requests && requests.length > 0) {
+                    reqContainer.innerHTML = '';
+                    requests.forEach(req => {
+                        const div = document.createElement('div');
+                        div.className = 'req-item';
+                        let statusColor = req.status === 'pending' ? '#fcd34d' : (req.status === 'accepted' ? '#10b981' : '#ef4444');
+                        let statusIcon = req.status === 'pending' ? 'fa-clock' : (req.status === 'accepted' ? 'fa-check-circle' : 'fa-times-circle');
+                        
+                        div.innerHTML = `
+                            <div style="flex: 1;">
+                                <div style="font-weight: 600; color:#fff; font-size:1.1rem; margin-bottom:0.2rem">
+                                    <i class="fas fa-user"></i> ${req.user.name}
+                                </div>
+                                <div style="font-size: 0.85rem; color: var(--text-muted); margin-bottom:0.4rem">
+                                    Skills: <span style="color:#cbd5e1">${req.user.skills}</span>
+                                </div>
+                                <div style="font-size: 0.85rem; font-weight:600; color: ${statusColor};">
+                                    <i class="fas ${statusIcon}"></i> <span style="text-transform: capitalize">${req.status}</span>
+                                </div>
+                            </div>
+                            ${req.status === 'pending' ? `
+                                <div style="display:flex; gap:0.5rem; flex-direction:column;">
+                                    <button class="btn btn-sm btn-success" onclick="updateReq(${req.id}, 'accepted')"><i class="fas fa-check"></i> Accept</button>
+                                    <button class="btn btn-sm btn-danger" onclick="updateReq(${req.id}, 'rejected')"><i class="fas fa-times"></i> Reject</button>
+                                </div>
+                            ` : ''}
+                        `;
+                        reqContainer.appendChild(div);
+                    });
+                } else {
+                    reqContainer.innerHTML = '<p class="idea-desc" style="font-size: 0.95rem; margin:0">No requests yet.</p>';
+                }
+            }
+        }
+        
+        async function loadMyRequests() {
+            const requests = await apiGet('/api/requests/my');
+            const container = document.getElementById('my-requests-container');
+            container.innerHTML = '';
+            
+            if (requests && requests.length > 0) {
+                requests.forEach(req => {
+                    const statusColor = req.status === 'pending' ? '#fcd34d' : (req.status === 'accepted' ? '#10b981' : '#ef4444');
+                    const statusIcon = req.status === 'pending' ? 'fa-clock' : (req.status === 'accepted' ? 'fa-check-circle' : 'fa-times-circle');
+                    const card = document.createElement('div');
+                    card.className = 'card';
+                    card.style.padding = '1.2rem';
+                    card.innerHTML = `
+                        <div style="font-weight:600; color:#fff; margin-bottom:0.5rem; font-size:1.1rem">${req.idea.title}</div>
+                        <div style="font-size:0.9rem; font-weight:600; color:${statusColor};">
+                            <i class="fas ${statusIcon}"></i> <span style="text-transform:capitalize">${req.status}</span>
+                        </div>
+                    `;
+                    container.appendChild(card);
+                });
+            } else {
+                container.innerHTML = `
+                    <div class="card" style="padding:2rem; text-align:center;">
+                        <i class="fas fa-paper-plane" style="font-size:2rem; color:var(--text-muted); margin-bottom:1rem"></i>
+                        <p class="idea-desc" style="margin:0">You have no pending requests.</p>
+                    </div>`;
+            }
+        }
+
+        async function updateReq(reqId, status) {
+            const res = await fetch('/api/requests/' + reqId + '/status', {
+                method: 'PUT',
+                headers: {
+                    'Authorization': 'Bearer ' + localStorage.getItem('token'),
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ status })
+            });
+            if (res.ok) {
+                showToast('Request ' + status + '!', 'success');
+                loadMyIdeas();
+            } else {
+                showToast('Could not update request', 'error');
+            }
+        }
+    </script>
+</body>
+</html>
